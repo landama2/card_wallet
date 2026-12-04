@@ -1,7 +1,7 @@
 # Monthly Goals: Design Spec
 
 Date: 2026-11-28
-Status: draft, waiting for the user's review before implementation.
+Status: approved 2026-12-03; implemented in `goals/`.
 
 ## Goal
 A small standalone PWA for tracking monthly to-dos, mainly the conditions banks set for benefits
@@ -55,8 +55,7 @@ type Entry = {
   month: string;           // 'YYYY-MM'
   conditionId: number;
   value: number;           // count: 1; spend/deposit: amount; check: 1 = done
-  date: string;            // ISO date
-  note?: string;           // "Lidl", "salary"
+  date: string;            // 'YYYY-MM-DD', local; a past month's entry gets its last day
 };
 
 type Data = { version: 1; accounts: Account[]; goals: Goal[]; entries: Entry[] };
@@ -84,7 +83,7 @@ included. That is acceptable for v1; history only shows met / not met.
 - **`#/goals`: manage goals.** Add/edit/delete; type of goal (recurring or one-off for this month); conditions editor (add a condition: pick the type, the account and the target); benefit note; drag or arrows to reorder.
 - **`#/accounts`: manage bank cards/accounts.** Name, bank, colour, archive.
 - **`#/history`:** a grid with goals as rows and the last 12 months as columns, showing ✓ / ✗ / – (not active). Tap a cell to open that month.
-- **`#/settings`:** JSON export/import (Merge / Replace), the same pattern as `web/`.
+- **`#/settings`:** JSON export, and import that **replaces** everything after a confirmation (no merge in v1).
 
 Bottom tab bar: **Month · History · Goals · Accounts** (Settings sits behind a gear icon in the header).
 
@@ -110,7 +109,13 @@ and per-month snapshots of goal definitions.
 Unit tests (`tsx --test`, as in `web/`) for the pure logic: active goals per month, progress per condition type,
 whether a combined goal is met, the end-of-month "behind" rule, and month arithmetic. Manual check in a desktop browser.
 
-## Open questions for the user
-1. Should the "behind" banner start **5 days** before the month ends, or another number?
-2. Should a count condition accept a **minimum amount per payment** (some banks count only payments over e.g. 100 Kč)?
-3. Some banks count by **calendar month** and others by **statement period** (e.g. the 15th to the 14th). Is calendar month enough?
+## Answers to the open questions (2026-12-03)
+1. The "behind" window is the last **5 days** of the month, today included.
+2. **No** minimum amount per payment: every logged payment counts.
+3. **Calendar month** is enough for now.
+
+## Notes from implementation
+- Changing a condition's type gives it a new id, so entries logged under the old type no longer count. Removing a condition, or deleting a goal, deletes its entries.
+- A recurring goal can be stopped after the current month (`endMonth` = next month) and resumed later; stopped and past one-off goals are listed under "Finished".
+- History shows at most 12 months, never earlier than the first goal's start month.
+- The app shares its origin with the wallet (same Pages site), so its `localStorage` keys are prefixed `goals.`; the wallet's backup does not include goals.
